@@ -79,22 +79,31 @@ function createPlayer_(profile) {
   const hasCharacter = readAll_('Characters').some((row) => row.user_id === userId);
 
   if (!hasUser) {
-    insertRecord_('Users', {
-      user_id: userId, email: profile.email, name: profile.name, rating: START.rating, gold: START.gold, arena_count: 0, created_at: time, updated_at: time,
-    });
+    insertRecord_('Users', Object.assign(newUser_(profile), { created_at: time, updated_at: time }));
   }
   if (!hasCharacter) {
-    const character = {
-      user_id: userId, day: 1, scene: 'town', map_id: 'grassland', level: 1, exp: 0,
-      hp: START.maxHp, max_hp: START.maxHp, stamina: START.stamina, max_stamina: START.stamina,
-      atk: START.atk, def: START.def, stat_points: 0, weapon_id: '', armor_id: '',
-      potions: START.potions, materials: 0, meals: 0, skills_json: JSON.stringify(['ilseom']), rest_used: false,
-      dungeon_floor: 0, dungeon_used: false, quest_id: 'q_001', quest_progress: 0, updated_at: time,
-    };
-    character.defense_deck_json = JSON.stringify(defenseDeck_(character));
-    insertRecord_('Characters', character);
+    insertRecord_('Characters', Object.assign(newCharacter_(profile), { updated_at: time }));
   }
   return !hasUser;
+}
+
+function newUser_(profile) {
+  return {
+    user_id: profile.userId, email: profile.email, name: profile.name, nickname: '',
+    rating: START.rating, gold: START.gold, arena_date: '', arena_count: 0,
+  };
+}
+
+function newCharacter_(profile) {
+  const character = {
+    user_id: profile.userId, day: 1, scene: 'town', map_id: 'grassland', encounter_json: '', level: 1, exp: 0,
+    hp: START.maxHp, max_hp: START.maxHp, stamina: START.stamina, max_stamina: START.stamina,
+    atk: START.atk, def: START.def, stat_points: 0, weapon_id: '', armor_id: '',
+    potions: START.potions, materials: 0, meals: 0, skills_json: JSON.stringify(['ilseom']), rest_used: false,
+    dungeon_floor: 0, dungeon_used: false, quest_id: 'q_001', quest_progress: 0,
+  };
+  character.defense_deck_json = JSON.stringify(defenseDeck_(character));
+  return character;
 }
 
 /** 장비를 더한 능력치. 시트의 atk, def에는 장비를 뺀 값이 들어 있습니다. */
@@ -117,10 +126,11 @@ function playerView_(player) {
   const c = player.character;
   const total = totalStats_(c);
   const quest = QUESTS[c.quest_id];
+  const enemy = c.encounter_json ? JSON.parse(c.encounter_json) : null;
   const arenaUsed = user.arena_date === today_() ? user.arena_count : 0;
   return {
     scene: c.scene,
-    encounter: null, // 탐색을 만들 때 추가
+    encounter: enemy && { name: enemy.name, level: enemy.level, maxHp: enemy.maxHp, art: enemy.art, elite: enemy.elite },
     currentQuest: {
       id: c.quest_id, title: quest.title, progress: c.quest_progress, goal: quest.goal, rewardGold: quest.rewardGold,
     },
@@ -133,7 +143,7 @@ function playerView_(player) {
       hp: c.hp, maxHp: c.max_hp, stamina: c.stamina, maxStamina: c.max_stamina,
       gold: user.gold, rating: user.rating, arenaLeft: Math.max(0, ARENA_LIMIT_PER_DAY - arenaUsed),
     },
-    nextActions: [], // 행동 버튼은 탐색·전투를 만들 때 추가
+    nextActions: user.nickname ? nextActions_(c) : [],
   };
 }
 

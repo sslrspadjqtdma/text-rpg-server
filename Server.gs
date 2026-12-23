@@ -1,9 +1,9 @@
 /**
  * 텍스트 RPG 서버 (기획서 v3.1, 6번)
- * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth 코드가 함께 있어야 합니다.
+ * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth, Game 코드가 함께 있어야 합니다.
  */
 
-// 액션 이름 → 처리 함수. 새 기능은 여기에 한 줄씩 추가합니다.
+// 액션 이름 → 처리 함수. 탐색·전투 같은 게임 행동은 Game 파일에 있습니다.
 const ACTIONS = {
   ping: () => ping_(),
   login: (request) => login_(verifyUser_(request)),
@@ -29,6 +29,9 @@ function doPost(e) {
 function run_(request) {
   try {
     const action = request && request.action;
+    if (GAME_ACTIONS.includes(action)) {
+      return Object.assign({ ok: true, action: action }, act_(verifyUser_(request).userId, action, request));
+    }
     if (!Object.prototype.hasOwnProperty.call(ACTIONS, action)) {
       return fail_('BAD_ACTION', '알 수 없는 요청입니다.');
     }
