@@ -149,20 +149,21 @@ function playerView_(player) {
 
 /* ---------- 시트 ---------- */
 
+const openedSheets = {}; // 요청 1번 안에서만 유지됨
+
 function getSheet_(name) {
+  if (openedSheets[name]) return openedSheets[name];
   const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(name);
   if (!sheet) throw new Error(name + ' 시트가 없습니다. setupSheets를 실행해 주세요.');
+  openedSheets[name] = sheet;
   return sheet;
 }
 
-/** 시트의 모든 줄을 { 열 이름: 값 } 목록으로 읽음 */
+/** 시트의 모든 줄을 { 열 이름: 값 } 목록으로 읽음. row_는 시트의 줄 번호 */
 function readAll_(name) {
-  const sheet = getSheet_(name);
   const headers = SHEETS[name];
-  const count = sheet.getLastRow() - 1;
-  if (count < 1) return [];
-  return sheet.getRange(2, 1, count, headers.length).getValues().map((values) => {
-    const record = {};
+  return getSheet_(name).getDataRange().getValues().slice(1).map((values, index) => {
+    const record = { row_: index + 2 };
     headers.forEach((header, i) => {
       if (NUMBER_COLUMNS.includes(header)) record[header] = Number(values[i]) || 0;
       else if (BOOLEAN_COLUMNS.includes(header)) record[header] = values[i] === true;
@@ -184,12 +185,10 @@ function insertRecord_(name, record) {
   sheet.getRange(row, 1, 1, SHEETS[name].length).setValues([toRow_(name, record)]);
 }
 
-/** 첫 열(user_id)이 같은 줄을 통째로 바꿈. 반드시 withLock_ 안에서 사용 */
+/** 읽어 온 줄을 통째로 바꿈. 반드시 같은 withLock_ 안에서 읽은 record를 사용 */
 function updateRecord_(name, record) {
-  const key = SHEETS[name][0];
-  const index = readAll_(name).findIndex((row) => row[key] === record[key]);
-  if (index < 0) throw new Error(name + '에서 ' + record[key] + '을(를) 찾지 못했습니다.');
-  getSheet_(name).getRange(index + 2, 1, 1, SHEETS[name].length).setValues([toRow_(name, record)]);
+  if (!record.row_) throw new Error(name + '에서 읽어 온 줄이 아닙니다.');
+  getSheet_(name).getRange(record.row_, 1, 1, SHEETS[name].length).setValues([toRow_(name, record)]);
 }
 
 function now_() {

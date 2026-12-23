@@ -45,7 +45,7 @@ const ACTION_INFO = {
   flee: { label: '도망가기', hint: '성공 70%', cost: 0 },
 };
 const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up');
-const LOGGED_ACTIONS = ['explore', 'battle'];
+const LOGGED_ACTIONS = ['battle']; // 기록이 많을수록 느려져 리포트에 필요한 전투만 남김
 
 /* ---------- 요청 처리 ---------- */
 
@@ -55,20 +55,23 @@ function act_(userId, action, request) {
     if (!player) throw gameError_('LOGIN_REQUIRED', '먼저 로그인해 주세요.');
     if (!player.user.nickname) throw gameError_('NICKNAME_REQUIRED', '닉네임을 먼저 정해 주세요.');
 
+    const goldBefore = player.user.gold;
     const result = applyAction_(player, action, request);
     const time = now_();
     if (LOGGED_ACTIONS.includes(action)) {
       result.logId = 'a_' + Utilities.getUuid();
-      insertRecord_('ActionLogs', {
+      getSheet_('ActionLogs').appendRow(toRow_('ActionLogs', {
         log_id: result.logId, user_id: userId, day: player.character.day, action: action,
         result_json: JSON.stringify({ summary: result.summary, player: result.player, enemy: result.enemy, events: result.events }),
         created_at: time,
-      });
+      }));
     }
-    player.user.updated_at = time;
     player.character.updated_at = time;
     updateRecord_('Characters', player.character);
-    updateRecord_('Users', player.user);
+    if (player.user.gold !== goldBefore) {
+      player.user.updated_at = time;
+      updateRecord_('Users', player.user);
+    }
     return Object.assign(result, playerView_(player));
   });
 }
