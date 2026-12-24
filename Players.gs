@@ -148,15 +148,17 @@ function playerView_(player) {
       id: c.quest_id, title: quest.title, progress: c.quest_progress, goal: quest.goal, rewardGold: quest.rewardGold,
     },
     nextState: {
-      nickname: user.nickname, day: c.day, location: c.scene === 'town' ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
+      nickname: user.nickname, day: c.day, location: ['town', 'shop'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
       level: c.level, exp: c.exp, expToNext: c.level * 50, atk: total.atk, def: total.def, statPoints: c.stat_points,
       potions: c.potions, meals: c.meals, materials: c.materials,
       weapon: ITEMS[c.weapon_id] ? ITEMS[c.weapon_id].name : '낡은 검',
       armor: ITEMS[c.armor_id] ? ITEMS[c.armor_id].name : '누비옷',
+      armored: Boolean(ITEMS[c.armor_id]),
       hp: c.hp, maxHp: c.max_hp, stamina: c.stamina, maxStamina: c.max_stamina,
       gold: user.gold, rating: user.rating, arenaLeft: Math.max(0, ARENA_LIMIT_PER_DAY - arenaUsed),
     },
     nextActions: user.nickname ? nextActions_(c) : [],
+    shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
   };
 }
 

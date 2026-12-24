@@ -23,19 +23,22 @@ const RULES = {
   maxTurns: 20,
   potionHeal: 50,
   maxPotions: 9,
+  potionPrice: 30,
   restStamina: 50,
   levelUp: { maxHp: 5, atk: 2, points: 3 },
   statPerPoint: { atk: 2, def: 2, maxHp: 10 },
 };
 
-// 상황마다 할 수 있는 행동. 상점·아레나·던전은 만들 때 추가합니다.
+// 상황마다 할 수 있는 행동. 아레나·던전은 만들 때 추가합니다.
 const SCENE_ACTIONS = {
-  town: ['adventure', 'sleep'],
+  town: ['adventure', 'shop', 'sleep'],
+  shop: ['town'], // 물건은 shop 목록에서 골라 buy로 삽니다.
   adventure: ['explore', 'rest', 'potion', 'town'],
   encounter: ['battle', 'flee', 'potion'],
 };
 const ACTION_INFO = {
   adventure: { label: '모험', hint: '마을 밖으로', cost: 0 },
+  shop: { label: '상점', hint: '물약·장비', cost: 0 },
   sleep: { label: '취침', hint: '다음 날로', cost: 0 },
   explore: { label: '탐색', hint: '기력 -10', cost: 10 },
   rest: { label: '휴식', hint: '기력 +50', cost: 0 },
@@ -44,7 +47,7 @@ const ACTION_INFO = {
   battle: { label: '전투', hint: '기력 -10', cost: 10 },
   flee: { label: '도망가기', hint: '성공 70%', cost: 0 },
 };
-const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up');
+const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up', 'buy');
 const LOGGED_ACTIONS = ['battle']; // 기록이 많을수록 느려져 리포트에 필요한 전투만 남김
 
 /* ---------- 요청 처리 ---------- */
@@ -79,6 +82,7 @@ function act_(userId, action, request) {
 /** 규칙에 따라 player를 바꾸고 결과를 돌려줌. 시트는 건드리지 않습니다. */
 function applyAction_(player, action, request) {
   const c = player.character;
+  if (action === 'buy') return Object.assign(buy_(player, request.itemId), { levelUp: null, completedQuests: [] });
   if (action === 'stat_up') return Object.assign(statUp_(c, request.stats), { levelUp: null, completedQuests: [] });
 
   const blocked = blockReason_(c, action);
@@ -90,8 +94,14 @@ function applyAction_(player, action, request) {
       c.scene = 'adventure';
       return textResult_(MAP_NAMES[c.map_id] + '에 들어섰습니다.');
     },
+    shop: () => {
+      c.scene = 'shop';
+      return textResult_('상점 주인이 반갑게 맞이합니다.');
+    },
     town: () => {
+      const fromShop = c.scene === 'shop';
       c.scene = 'town';
+      if (fromShop) return textResult_('상점을 나왔습니다.');
       return textResult_('산마을로 돌아왔습니다. 굴뚝마다 저녁 연기가 오릅니다.');
     },
     rest: () => {
@@ -155,6 +165,50 @@ function nextActions_(c) {
     if (blocked) view.reason = blocked.message;
     return view;
   });
+}
+
+/* ---------- 상점 ---------- */
+
+/** 상점 목록. reason이 비어 있으면 살 수 있습니다. */
+function shopList_(c, gold) {
+  const potion = {
+    id: 'potion', name: '물약', kind: 'potion', value: RULES.potionHeal, price: RULES.potionPrice,
+    effect: 'HP +' + RULES.potionHeal + ' · 보유 ' + c.potions + '개', equipped: false,
+    reason: c.potions >= RULES.maxPotions ? '최대 ' + RULES.maxPotions + '개' : '',
+  };
+  const gears = Object.keys(ITEMS).map((id) => {
+    const item = ITEMS[id];
+    const wornId = item.kind === 'weapon' ? c.weapon_id : c.armor_id;
+    const worn = ITEMS[wornId] ? ITEMS[wornId].value : 0;
+    return {
+      id: id, name: item.name, kind: item.kind, value: item.value, price: item.price,
+      effect: (item.kind === 'weapon' ? '공격 +' : '방어 +') + item.value, equipped: id === wornId,
+      reason: id === wornId ? '착용 중' : (item.value <= worn ? '약한 장비' : ''),
+    };
+  });
+  return [potion].concat(gears).map((item) => {
+    if (!item.reason && gold < item.price) item.reason = '골드 부족';
+    item.enabled = item.reason === '';
+    return item;
+  });
+}
+
+/** 화면이 보낸 것 중 itemId만 쓰고, 가격과 구입 가능 여부는 서버가 정합니다. */
+function buy_(player, itemId) {
+  const c = player.character;
+  if (c.scene !== 'shop') throw gameError_('WRONG_SCENE', '상점에서만 살 수 있습니다.');
+  const item = shopList_(c, player.user.gold).find((one) => one.id === itemId);
+  if (!item) throw gameError_('BAD_REQUEST', '없는 물건입니다.');
+  if (!item.enabled) throw gameError_('CANNOT_BUY', item.reason);
+
+  player.user.gold -= item.price;
+  if (item.kind === 'potion') {
+    c.potions += 1;
+    return textResult_('물약을 샀습니다. (-' + item.price + 'G)');
+  }
+  if (item.kind === 'weapon') c.weapon_id = item.id;
+  else c.armor_id = item.id;
+  return textResult_(item.name + ' 착용! ' + item.effect + ' (-' + item.price + 'G)');
 }
 
 /* ---------- 탐색과 전투 ---------- */
@@ -363,8 +417,10 @@ function testGame() {
       problems.push('할 수 있는 행동이 없음: ' + c.scene);
       break;
     }
-    const action = pick_(enabled).id;
-    applyAction_(player, action, {});
+    const goods = c.scene === 'shop' ? shopList_(c, player.user.gold).filter((item) => item.enabled) : [];
+    const buying = goods.length > 0 && Math.random() < 0.5;
+    const action = buying ? 'buy' : pick_(enabled).id;
+    applyAction_(player, action, buying ? { itemId: pick_(goods).id } : {});
     count[action] = (count[action] || 0) + 1;
 
     const ok = c.hp >= 1 && c.hp <= c.max_hp && c.stamina >= 0 && c.stamina <= c.max_stamina && c.stat_points >= 0
