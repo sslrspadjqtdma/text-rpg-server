@@ -6,7 +6,7 @@
 // 액션 이름 → 처리 함수. 탐색·전투 같은 게임 행동은 Game 파일에 있습니다.
 const ACTIONS = {
   ping: () => ping_(),
-  login: (request) => login_(verifyUser_(request)),
+  login: (request) => login_(verifyUser_(request), request.start === true),
   set_nickname: (request) => setNickname_(verifyUser_(request).userId, request.nickname),
   ai_report: (request) => aiReport_(verifyUser_(request).userId, request),
 };

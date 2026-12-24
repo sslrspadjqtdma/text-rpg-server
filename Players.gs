@@ -30,7 +30,7 @@ const QUESTS = {
 /* ---------- 액션 ---------- */
 
 /** profile: { userId, email, name } */
-function login_(profile) {
+function login_(profile, isStart) {
   const userId = profile.userId;
   let player = readPlayer_(userId);
   let isNew = false;
@@ -40,7 +40,20 @@ function login_(profile) {
     });
     player = readPlayer_(userId);
   }
+  if (isStart && player.character.scene !== 'town') player = moveToTown_(userId);
   return Object.assign({ isNew: isNew }, playerView_(player));
+}
+
+/** 게임을 새로 켜면 마을에서 시작합니다. HP, 기력, 날짜는 그대로입니다. */
+function moveToTown_(userId) {
+  return withLock_(() => {
+    const player = readPlayer_(userId);
+    player.character.scene = 'town';
+    player.character.encounter_json = '';
+    player.character.updated_at = now_();
+    updateRecord_('Characters', player.character);
+    return player;
+  });
 }
 
 function setNickname_(userId, value) {
