@@ -2,8 +2,8 @@
  * 마을, 모험, 탐색, 전투 (기획서 v3.1, 4번)
  */
 
-// 아레나를 만들면 true로 바꿉니다. false인 동안 아레나 퀘스트는 건너뜁니다.
-const ARENA_OPEN = false;
+// false로 바꾸면 아레나 버튼과 아레나 퀘스트가 사라집니다.
+const ARENA_OPEN = true;
 
 const MONSTERS = [
   { name: '검은늑대', art: 'wolf', hp: 60, atk: 15, def: 6, exp: 20 },
@@ -53,16 +53,18 @@ const RULES = {
   statPerPoint: { atk: 2, def: 2, maxHp: 10 },
 };
 
-// 상황마다 할 수 있는 행동. 아레나·던전은 만들 때 추가합니다.
+// 상황마다 할 수 있는 행동. 던전은 만들 때 추가합니다.
 const SCENE_ACTIONS = {
-  town: ['adventure', 'shop', 'sleep'],
+  town: ARENA_OPEN ? ['adventure', 'shop', 'arena', 'sleep'] : ['adventure', 'shop', 'sleep'],
   shop: ['town'], // 물건은 shop 목록에서 골라 buy로 삽니다.
+  arena: ['town'], // 상대는 arena 목록에서 골라 pvp_battle로 도전합니다.
   adventure: ['explore', 'rest', 'potion', 'town'],
   encounter: ['battle', 'flee', 'potion'],
 };
 const ACTION_INFO = {
   adventure: { label: '모험', hint: '마을 밖으로', cost: 0 },
   shop: { label: '상점', hint: '물약·장비', cost: 0 },
+  arena: { label: '아레나', hint: '모험가 대결', cost: 0 },
   sleep: { label: '취침', hint: '다음 날로', cost: 0 },
   explore: { label: '탐색', hint: '기력 -10', cost: 10 },
   rest: { label: '휴식', hint: '기력 +50', cost: 0 },
@@ -71,18 +73,19 @@ const ACTION_INFO = {
   battle: { label: '전투', hint: '기력 -10', cost: 10 },
   flee: { label: '도망가기', hint: '성공 70%', cost: 0 },
 };
-const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up', 'buy');
+const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up', 'buy', 'pvp_battle');
 const LOGGED_ACTIONS = ['battle']; // 기록이 많을수록 느려져 리포트에 필요한 전투만 남김
 
 /* ---------- 요청 처리 ---------- */
 
 function act_(userId, action, request) {
   return withLock_(() => {
+    if (action === 'arena' || action === 'pvp_battle') startSeasonIfNew_(); // 유저를 읽기 전에 초기화
     const player = readPlayer_(userId);
     if (!player) throw gameError_('LOGIN_REQUIRED', '먼저 로그인해 주세요.');
     if (!player.user.nickname) throw gameError_('NICKNAME_REQUIRED', '닉네임을 먼저 정해 주세요.');
 
-    const goldBefore = player.user.gold;
+    const userBefore = JSON.stringify(player.user);
     const result = applyAction_(player, action, request);
     const time = now_();
     if (LOGGED_ACTIONS.includes(action)) {
@@ -93,9 +96,10 @@ function act_(userId, action, request) {
         created_at: time,
       }));
     }
+    if (player.match) saveMatch_(player.match, time);
     player.character.updated_at = time;
     updateRecord_('Characters', player.character);
-    if (player.user.gold !== goldBefore) {
+    if (JSON.stringify(player.user) !== userBefore) {
       player.user.updated_at = time;
       updateRecord_('Users', player.user);
     }
@@ -107,6 +111,7 @@ function act_(userId, action, request) {
 function applyAction_(player, action, request) {
   const c = player.character;
   if (action === 'buy') return Object.assign(buy_(player, request.itemId), { levelUp: null, completedQuests: [] });
+  if (action === 'pvp_battle') return pvpBattle_(player, request.opponent);
   if (action === 'stat_up') return Object.assign(statUp_(c, request.stats), { levelUp: null, completedQuests: [] });
 
   const blocked = blockReason_(c, action);
@@ -122,10 +127,15 @@ function applyAction_(player, action, request) {
       c.scene = 'shop';
       return textResult_('상점 주인이 반갑게 맞이합니다.');
     },
+    arena: () => {
+      c.scene = 'arena';
+      return textResult_('아레나에 들어섰습니다. 겨룰 상대를 고르세요.');
+    },
     town: () => {
-      const fromShop = c.scene === 'shop';
+      const from = c.scene;
       c.scene = 'town';
-      if (fromShop) return textResult_('상점을 나왔습니다.');
+      if (from === 'shop') return textResult_('상점을 나왔습니다.');
+      if (from === 'arena') return textResult_('아레나를 나왔습니다.');
       return textResult_('산마을로 돌아왔습니다. 굴뚝마다 저녁 연기가 오릅니다.');
     },
     rest: () => {

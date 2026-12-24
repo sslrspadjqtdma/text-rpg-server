@@ -17,16 +17,18 @@ const REPORT_RULES = [
 
 function aiReport_(userId, request) {
   const id = request.id;
-  if (request.type !== 'battle' || typeof id !== 'string' || !/^a_[\w-]{1,60}$/.test(id)) {
+  if (request.type !== 'battle' || typeof id !== 'string' || !/^[am]_[\w-]{1,60}$/.test(id)) {
     throw gameError_('BAD_REQUEST', '리포트를 만들 전투를 찾지 못했습니다.');
   }
-  const log = findLog_(id);
-  if (!log || log.user_id !== userId || log.action !== 'battle') {
+  const isPvp = id.charAt(0) === 'm'; // m_: 아레나, a_: 일반 전투
+  const sheetName = isPvp ? 'PvpLogs' : 'ActionLogs';
+  const log = findLog_(sheetName, id);
+  if (!log || (isPvp ? log.attacker_id !== userId : log.user_id !== userId || log.action !== 'battle')) {
     throw gameError_('BAD_REQUEST', '리포트를 만들 전투를 찾지 못했습니다.');
   }
   if (log.ai_summary) return { type: 'battle', id: id, source: 'gemini', text: log.ai_summary };
 
-  const battle = JSON.parse(log.result_json);
+  const battle = JSON.parse(isPvp ? log.battle_log_json : log.result_json);
   let text = null;
   try {
     text = askGemini_(battle); // 오래 걸리므로 잠금 밖에서 실행
@@ -37,17 +39,17 @@ function aiReport_(userId, request) {
   if (!text) return { type: 'battle', id: id, source: 'fallback', text: fallbackReport_(battle) };
 
   withLock_(() => {
-    const fresh = findLog_(id);
-    if (fresh) getSheet_('ActionLogs').getRange(fresh.row_, SHEETS.ActionLogs.indexOf('ai_summary') + 1).setValue(text);
+    const fresh = findLog_(sheetName, id);
+    if (fresh) getSheet_(sheetName).getRange(fresh.row_, SHEETS[sheetName].indexOf('ai_summary') + 1).setValue(text);
   });
   return { type: 'battle', id: id, source: 'gemini', text: text };
 }
 
-function findLog_(id) {
-  const sheet = getSheet_('ActionLogs');
+function findLog_(sheetName, id) {
+  const sheet = getSheet_(sheetName);
   const cell = sheet.getRange('A:A').createTextFinder(id).matchEntireCell(true).findNext();
   if (!cell) return null;
-  const headers = SHEETS.ActionLogs;
+  const headers = SHEETS[sheetName];
   const values = sheet.getRange(cell.getRow(), 1, 1, headers.length).getValues()[0];
   const log = { row_: cell.getRow() };
   headers.forEach((header, i) => {
@@ -66,7 +68,8 @@ function battleFacts_(battle) {
   });
   return [
     '결과: ' + (battle.summary.result === 'WIN' ? '플레이어 승리' : '플레이어 패배'),
-    '상대: ' + enemy.name + ' Lv.' + enemy.level + (enemy.elite ? ' (강한 몬스터)' : '') + ', HP ' + enemy.maxHp,
+    '상대: ' + (battle.pvp ? '아레나의 다른 모험가' : enemy.name) + // 다른 유저의 닉네임도 보내지 않음
+       ' Lv.' + enemy.level + (enemy.elite ? ' (강한 몬스터)' : '') + ', HP ' + enemy.maxHp,
     '플레이어: Lv.' + battle.player.level + ', 전투 시작 HP ' + battle.player.startHp + '/' + battle.player.maxHp
       + ', 끝난 뒤 HP ' + remainingHp_(battle),
     '기록:',

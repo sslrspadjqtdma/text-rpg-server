@@ -79,9 +79,12 @@ function setNickname_(userId, value) {
 /* ---------- 유저 ---------- */
 
 function readPlayer_(userId) {
-  const user = readAll_('Users').find((row) => row.user_id === userId);
-  const character = readAll_('Characters').find((row) => row.user_id === userId);
-  return user && character ? { user: user, character: character } : null;
+  const users = readAll_('Users');
+  const characters = readAll_('Characters');
+  const user = users.find((row) => row.user_id === userId);
+  const character = characters.find((row) => row.user_id === userId);
+  // users, characters는 아레나에서 상대를 찾을 때 다시 읽지 않으려고 함께 돌려줍니다.
+  return user && character ? { user: user, character: character, users: users, characters: characters } : null;
 }
 
 /** 새로 만들었으면 true. 한쪽 시트에만 있으면 없는 쪽만 채웁니다. */
@@ -140,7 +143,6 @@ function playerView_(player) {
   const total = totalStats_(c);
   const quest = QUESTS[c.quest_id];
   const enemy = c.encounter_json ? JSON.parse(c.encounter_json) : null;
-  const arenaUsed = user.arena_date === today_() ? user.arena_count : 0;
   return {
     scene: c.scene,
     encounter: enemy && { name: enemy.name, level: enemy.level, maxHp: enemy.maxHp, art: enemy.art, elite: enemy.elite },
@@ -148,17 +150,18 @@ function playerView_(player) {
       id: c.quest_id, title: quest.title, progress: c.quest_progress, goal: quest.goal, rewardGold: quest.rewardGold,
     },
     nextState: {
-      nickname: user.nickname, day: c.day, location: ['town', 'shop'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
+      nickname: user.nickname, day: c.day, location: ['town', 'shop', 'arena'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
       level: c.level, exp: c.exp, expToNext: c.level * 50, atk: total.atk, def: total.def, statPoints: c.stat_points,
       potions: c.potions, meals: c.meals, materials: c.materials,
       weapon: ITEMS[c.weapon_id] ? ITEMS[c.weapon_id].name : '낡은 검',
       armor: ITEMS[c.armor_id] ? ITEMS[c.armor_id].name : '누비옷',
       armored: Boolean(ITEMS[c.armor_id]),
       hp: c.hp, maxHp: c.max_hp, stamina: c.stamina, maxStamina: c.max_stamina,
-      gold: user.gold, rating: user.rating, arenaLeft: Math.max(0, ARENA_LIMIT_PER_DAY - arenaUsed),
+      gold: user.gold, rating: user.rating, arenaLeft: arenaLeft_(user),
     },
     nextActions: user.nickname ? nextActions_(c) : [],
     shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
+    arena: c.scene === 'arena' ? arenaView_(player) : null,
   };
 }
 
