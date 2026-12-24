@@ -79,7 +79,8 @@ const LOGGED_ACTIONS = ['battle']; // 기록이 많을수록 느려져 리포트
 /* ---------- 요청 처리 ---------- */
 
 function act_(userId, action, request) {
-  return withLock_(() => {
+  let match = null;
+  const answer = withLock_(() => {
     if (action === 'arena' || action === 'pvp_battle') startSeasonIfNew_(); // 유저를 읽기 전에 초기화
     const player = readPlayer_(userId);
     if (!player) throw gameError_('LOGIN_REQUIRED', '먼저 로그인해 주세요.');
@@ -97,6 +98,7 @@ function act_(userId, action, request) {
       }));
     }
     if (player.match) saveMatch_(player.match, time);
+    match = player.match;
     player.character.updated_at = time;
     updateRecord_('Characters', player.character);
     if (JSON.stringify(player.user) !== userBefore) {
@@ -105,6 +107,8 @@ function act_(userId, action, request) {
     }
     return Object.assign(result, playerView_(player));
   });
+  if (match) notifyMatch_(match); // 오래 걸릴 수 있어 잠금 밖에서 보냄
+  return answer;
 }
 
 /** 규칙에 따라 player를 바꾸고 결과를 돌려줌. 시트는 건드리지 않습니다. */

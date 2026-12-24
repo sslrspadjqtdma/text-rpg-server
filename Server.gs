@@ -1,6 +1,6 @@
 /**
  * 텍스트 RPG 서버 (기획서 v3.1, 6번)
- * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth, Game, Report 코드가 함께 있어야 합니다.
+ * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth, Game, Report, Arena, Push 코드가 함께 있어야 합니다.
  */
 
 // 액션 이름 → 처리 함수. 탐색·전투 같은 게임 행동은 Game 파일에 있습니다.
@@ -9,6 +9,9 @@ const ACTIONS = {
   login: (request) => login_(verifyUser_(request), request.start === true),
   set_nickname: (request) => setNickname_(verifyUser_(request).userId, request.nickname),
   ai_report: (request) => aiReport_(verifyUser_(request).userId, request),
+  push_key: () => pushKey_(),
+  push_on: (request) => pushOn_(verifyUser_(request).userId, request.device),
+  push_off: (request) => pushOff_(verifyUser_(request).userId, request.endpoint),
 };
 
 /** 브라우저에서 웹앱 주소를 직접 열었을 때 */

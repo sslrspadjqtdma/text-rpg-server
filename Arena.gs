@@ -49,16 +49,22 @@ function startSeasonIfNew_(now) {
   if (saved === current) return false;
 
   let winner = '';
+  let results = [];
   if (saved) {
     const users = readAll_('Users');
     const best = users.filter((user) => !isBot_(user.user_id) && user.nickname !== '' && user.rating > START.rating)
       .sort((a, b) => b.rating - a.rating)[0];
     if (best) winner = best.nickname + ' ' + best.rating + '점';
+    // 월요일 오전에 보낼 주간 결과. 점수가 그대로면 참가하지 않은 것으로 봅니다.
+    const played = users.filter((user) => !isBot_(user.user_id) && user.nickname !== '' && user.rating !== START.rating);
+    results = played.sort((a, b) => b.rating - a.rating).slice(0, 100).map((user) => ({
+      id: user.user_id, rating: user.rating, rank: played.filter((one) => one.rating > user.rating).length + 1,
+    }));
     const column = SHEETS.Users.indexOf('rating') + 1;
     getSheet_('Users').getRange(2, column, users.length, 1)
       .setValues(users.map((user) => [isBot_(user.user_id) ? user.rating : START.rating]));
   }
-  properties.setProperties({ ARENA_SEASON: current, ARENA_LAST_WINNER: winner });
+  properties.setProperties({ ARENA_SEASON: current, ARENA_LAST_WINNER: winner, ARENA_WEEKLY: JSON.stringify(results) });
   return true;
 }
 
@@ -169,6 +175,7 @@ function pvpBattle_(player, name) {
     events: fight.events,
   };
   player.match = {
+    attackerName: me.nickname,
     defender: rivalDelta === 0 ? null : defender,
     row: {
       match_id: 'm_' + Utilities.getUuid(), day: c.day, attacker_id: me.user_id, defender_id: defender.user_id,
