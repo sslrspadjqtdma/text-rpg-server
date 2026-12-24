@@ -11,12 +11,36 @@ const MONSTERS = [
 ];
 const MONSTER_GROWTH = { hp: 7, atk: 3, def: 1, exp: 5 };
 
+/**
+ * 모험 지역 (기획서 4.9). chance는 탐색 확률이고 남는 확률은 물약입니다.
+ * level: 몬스터 레벨 추가, gold: 전투 승리 골드, imp: 숲도깨비가 나올 비율, next: 새로 발견할 수 있는 지역과 비율
+ */
+const MAPS = {
+  grassland: {
+    chance: { monster: 0.5, newMap: 0.1, gold: 0.25 }, level: 0, gold: 30, imp: 0.5, elite: 0.15,
+    next: { moss_forest: 0.5, rocky_ridge: 0.5 },
+  },
+  moss_forest: {
+    chance: { monster: 0.5, newMap: 0.1, gold: 0.22 }, level: 1, gold: 35, imp: 0.7, elite: 0.15,
+    next: { ancient_gate: 0.4, rocky_ridge: 0.6 },
+    found: '안개 사이로 이끼 낀 오솔길이 나타났습니다.',
+  },
+  rocky_ridge: {
+    chance: { monster: 0.6, newMap: 0.12, gold: 0.18 }, level: 2, gold: 45, imp: 0.35, elite: 0.22,
+    next: { ancient_gate: 0.4, moss_forest: 0.6 },
+    found: '거센 바람이 부는 바위 능선에 올라섰습니다.',
+  },
+  ancient_gate: {
+    chance: { monster: 0.6, newMap: 0, gold: 0.25 }, level: 4, gold: 60, imp: 0.5, elite: 0.3,
+    next: {},
+    found: '무너진 돌기둥 너머로 거대한 석문이 보입니다.',
+  },
+};
+
 const RULES = {
-  explore: { monster: 0.6, gold: 0.25 }, // 나머지 15%는 물약
   exploreGold: [10, 25],
   exploreExp: 10,
-  battleGold: 30,
-  elite: { rate: 0.15, stat: 1.5, reward: 2 },
+  elite: { stat: 1.5, reward: 2 }, // 나올 확률은 MAPS에 있습니다.
   fleeRate: 0.7,
   damageRandom: 0.2, // ±20%
   skillRate: 1.5,
@@ -161,6 +185,7 @@ function nextActions_(c) {
     const info = ACTION_INFO[id];
     const blocked = blockReason_(c, id);
     const view = { id: id, label: info.label, hint: info.hint, costStamina: info.cost, enabled: !blocked };
+    if (id === 'adventure') view.hint = MAP_NAMES[c.map_id];
     if (id === 'potion') view.hint = 'HP +50 · ' + c.potions + '개';
     if (blocked) view.reason = blocked.message;
     return view;
@@ -215,21 +240,12 @@ function buy_(player, itemId) {
 
 function explore_(player) {
   const c = player.character;
+  const chance = MAPS[c.map_id].chance;
   const dice = Math.random();
-  if (dice < RULES.explore.monster) {
-    const enemy = createMonster_(c.level);
-    c.scene = 'encounter';
-    c.encounter_json = JSON.stringify(enemy);
-    const lines = [
-      pick_(['수풀이 크게 흔들립니다.', '등 뒤에서 낮은 숨소리가 들립니다.', '어둠 속에서 눈빛이 번뜩입니다.']),
-      'Lv.' + enemy.level + ' ' + enemy.name + ' 발견!',
-    ];
-    const events = lines.map((text, i) => ({ step: i + 1, type: 'TEXT', text: text }));
-    if (enemy.elite) events.push({ step: 3, type: 'WARN', text: '강한 몬스터입니다! 이기면 골드와 경험치를 2배로 얻습니다.' });
-    return { summary: { result: 'MONSTER' }, events: events };
-  }
+  if (dice < chance.monster) return meetMonster_(c);
+  if (dice < chance.monster + chance.newMap) return findNewMap_(c);
 
-  const foundGold = dice < RULES.explore.monster + RULES.explore.gold || c.potions >= RULES.maxPotions;
+  const foundGold = dice < chance.monster + chance.newMap + chance.gold || c.potions >= RULES.maxPotions;
   if (foundGold) {
     const gold = randomInt_(RULES.exploreGold[0], RULES.exploreGold[1]);
     player.user.gold += gold;
@@ -241,19 +257,50 @@ function explore_(player) {
     { summary: { result: 'POTION', potionDelta: 1, expDelta: RULES.exploreExp } });
 }
 
-function createMonster_(level) {
-  const base = pick_(MONSTERS);
-  const grow = level - 1;
-  const elite = Math.random() < RULES.elite.rate;
+function meetMonster_(c) {
+  const enemy = createMonster_(c.level, MAPS[c.map_id]);
+  c.scene = 'encounter';
+  c.encounter_json = JSON.stringify(enemy);
+  const lines = [
+    pick_(['수풀이 크게 흔들립니다.', '등 뒤에서 낮은 숨소리가 들립니다.', '어둠 속에서 눈빛이 번뜩입니다.']),
+    'Lv.' + enemy.level + ' ' + enemy.name + ' 발견!',
+  ];
+  const events = lines.map((text, i) => ({ step: i + 1, type: 'TEXT', text: text }));
+  if (enemy.elite) events.push({ step: 3, type: 'WARN', text: '강한 몬스터입니다! 이기면 골드와 경험치를 2배로 얻습니다.' });
+  return { summary: { result: 'MONSTER' }, events: events };
+}
+
+/** 새 지역을 발견하면 바로 이동합니다. 취침하면 초원 길목으로 돌아갑니다. */
+function findNewMap_(c) {
+  const next = MAPS[c.map_id].next;
+  const ids = Object.keys(next);
+  c.map_id = Math.random() < next[ids[0]] ? ids[0] : ids[1];
+  const map = MAPS[c.map_id];
+  return {
+    summary: { result: 'NEW_MAP', expDelta: RULES.exploreExp },
+    newMap: { id: c.map_id, name: MAP_NAMES[c.map_id] },
+    events: [
+      { step: 1, type: 'TEXT', text: map.found },
+      { step: 2, type: 'WARN', text: '새 지역 발견: ' + MAP_NAMES[c.map_id] + '! 몬스터 Lv +' + map.level + ' · 전투 ' + map.gold + 'G' },
+    ],
+  };
+}
+
+function createMonster_(level, map) {
+  const art = Math.random() < map.imp ? 'imp' : 'wolf';
+  const base = MONSTERS.find((one) => one.art === art);
+  const monsterLevel = level + map.level;
+  const grow = monsterLevel - 1;
+  const elite = Math.random() < map.elite;
   const stat = elite ? RULES.elite.stat : 1;
   const reward = elite ? RULES.elite.reward : 1;
   return {
-    name: (elite ? '흉포한 ' : '') + base.name, art: base.art, elite: elite, level: level,
+    name: (elite ? '흉포한 ' : '') + base.name, art: base.art, elite: elite, level: monsterLevel,
     maxHp: Math.round((base.hp + MONSTER_GROWTH.hp * grow) * stat),
     atk: Math.round((base.atk + MONSTER_GROWTH.atk * grow) * stat),
     def: Math.round((base.def + MONSTER_GROWTH.def * grow) * stat),
     exp: (base.exp + MONSTER_GROWTH.exp * grow) * reward,
-    gold: RULES.battleGold * reward,
+    gold: map.gold * reward,
   };
 }
 
@@ -404,11 +451,13 @@ function testGame() {
   const profile = { userId: 'u_selftest', email: '', name: '' };
   const count = {};
   const problems = [];
+  const visited = {};
   let player;
   for (let i = 0; i < 3000 && problems.length < 5; i++) {
     if (i % 300 === 0) {
       player = { user: newUser_(profile), character: newCharacter_(profile) };
       player.user.nickname = '시험용';
+      player.character.map_id = Object.keys(MAPS)[(i / 300) % 4]; // 네 지역에서 번갈아 시작
     }
     const c = player.character;
     if (c.stat_points > 0) applyAction_(player, 'stat_up', { stats: { atk: 1 } });
@@ -422,11 +471,13 @@ function testGame() {
     const action = buying ? 'buy' : pick_(enabled).id;
     applyAction_(player, action, buying ? { itemId: pick_(goods).id } : {});
     count[action] = (count[action] || 0) + 1;
+    visited[c.map_id] = true;
 
     const ok = c.hp >= 1 && c.hp <= c.max_hp && c.stamina >= 0 && c.stamina <= c.max_stamina && c.stat_points >= 0
       && c.potions >= 0 && c.potions <= RULES.maxPotions && player.user.gold >= 0 && c.exp < c.level * 50
       && (c.scene === 'encounter') === (c.encounter_json !== '');
     if (!ok) problems.push(action + ' 뒤 값이 이상함: ' + JSON.stringify(c));
   }
+  if (problems.length === 0 && Object.keys(visited).length < 4) problems.push('가 보지 못한 지역이 있음');
   console.log((problems.length ? '실패: ' + problems.join(' / ') : '통과: ') + JSON.stringify(count));
 }
