@@ -7,6 +7,7 @@ const ARENA_LIMIT_PER_DAY = 5;
 
 const MAP_NAMES = {
   grassland: '초원 길목', moss_forest: '이끼 숲', rocky_ridge: '바람 바위산', ancient_gate: '고대 석문',
+  frost_lake: '서리 호수', ember_canyon: '불꽃 협곡', sky_ruins: '하늘 성터',
 };
 
 const ITEMS = {
@@ -153,7 +154,7 @@ function playerView_(player) {
       id: c.quest_id, title: quest.title, progress: c.quest_progress, goal: quest.goal, rewardGold: quest.rewardGold,
     },
     nextState: {
-      nickname: user.nickname, day: c.day, location: ['town', 'shop', 'arena'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
+      nickname: user.nickname, day: c.day, location: ['town', 'map', 'shop', 'arena'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
       level: c.level, exp: c.exp, expToNext: c.level * 50, atk: total.atk, def: total.def, statPoints: c.stat_points,
       potions: c.potions, meals: c.meals, materials: c.materials,
       weapon: ITEMS[c.weapon_id] ? ITEMS[c.weapon_id].name : '낡은 검',
@@ -166,6 +167,7 @@ function playerView_(player) {
     event: user.nickname ? eventView_(c) : null, // 사건 창 (없으면 null)
     shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
     arena: c.scene === 'arena' ? arenaView_(player) : null,
+    maps: c.scene === 'map' ? mapList_(c) : [],
   };
 }
 

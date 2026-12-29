@@ -311,7 +311,7 @@ function testEvents() {
       const profile = { userId: 'u_selftest', email: '', name: '' };
       const player = { user: newUser_(profile), character: newCharacter_(profile) };
       const c = player.character;
-      Object.assign(c, { scene: 'adventure', map_id: Object.keys(MAPS)[i % 4], hp: randomInt_(1, c.max_hp), stamina: randomInt_(0, 100), potions: randomInt_(0, 9) });
+      Object.assign(c, { scene: 'adventure', map_id: Object.keys(MAPS)[i % 7], hp: randomInt_(1, c.max_hp), stamina: randomInt_(0, 100), potions: randomInt_(0, 9) });
       player.user.gold = randomInt_(0, 100);
       meetEvent_(c, id);
       const view = nextActions_(c, player.user.gold);
