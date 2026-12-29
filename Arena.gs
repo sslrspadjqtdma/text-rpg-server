@@ -191,7 +191,7 @@ function pvpBattle_(player, name) {
       step: fight.events.length + 1, type: 'TEXT', text: '아레나 레이팅 ' + sign(myDelta) + ' (' + me.rating + '점)',
     }),
     levelUp: null,
-    completedQuests: progressQuest_(player, 'arena'),
+    completedQuests: progressQuest_(player, ['arena']),
   };
 }
 

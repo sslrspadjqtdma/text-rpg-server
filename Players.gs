@@ -25,6 +25,9 @@ const QUESTS = {
   q_004: { title: '취침해 다음 날 맞이하기', goal: 1, rewardGold: 50 },
   r_001: { title: '반복 의뢰: 탐색 3회', goal: 3, rewardGold: 40 },
   r_002: { title: '반복 의뢰: 일반 전투 2승', goal: 2, rewardGold: 60 },
+  r_003: { title: '반복 의뢰: 사건 2번 겪기', goal: 2, rewardGold: 60 },
+  r_004: { title: '반복 의뢰: 연속 탐험 5회', goal: 1, rewardGold: 70 },
+  r_005: { title: '반복 의뢰: 강한 몬스터 1마리', goal: 1, rewardGold: 90 },
 };
 
 /* ---------- 액션 ---------- */
@@ -142,7 +145,7 @@ function playerView_(player) {
   const c = player.character;
   const total = totalStats_(c);
   const quest = QUESTS[c.quest_id];
-  const enemy = c.encounter_json ? JSON.parse(c.encounter_json) : null;
+  const enemy = readTrip_(c).enemy;
   return {
     scene: c.scene,
     encounter: enemy && { name: enemy.name, level: enemy.level, maxHp: enemy.maxHp, art: enemy.art, elite: enemy.elite },
@@ -159,7 +162,7 @@ function playerView_(player) {
       hp: c.hp, maxHp: c.max_hp, stamina: c.stamina, maxStamina: c.max_stamina,
       gold: user.gold, rating: user.rating, arenaLeft: arenaLeft_(user),
     },
-    nextActions: user.nickname ? nextActions_(c) : [],
+    nextActions: user.nickname ? nextActions_(c, user.gold) : [],
     shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
     arena: c.scene === 'arena' ? arenaView_(player) : null,
   };
