@@ -1,6 +1,7 @@
 /**
  * 탐색 중 만나는 선택형 사건과 연속 탐험 보너스
- * 사건을 늘리려면 EVENTS에 한 묶음을 더하면 됩니다. 버튼은 최대 3개, 이름은 9자 안쪽이 좋습니다.
+ * 사건을 늘리려면 EVENTS에 한 묶음을 더하면 됩니다. 버튼은 3개이고 이름은 9자 안쪽입니다.
+ * 버튼 색은 순서로 정해집니다: 1번 빨강(위험), 2번 초록(안전), 3번 주황(지나가기)
  */
 
 const TRIP = { step: 5, max: 50 }; // 탐색 1번마다 골드 +5%, 최대 +50%
@@ -42,6 +43,8 @@ const RIDDLES = [
 
 const EVENTS = {
   chest: {
+    title: '버려진 보물 상자',
+    story: '덩굴에 반쯤 덮인 상자가 길가에 놓여 있습니다. 자물쇠는 녹이 슬었지만, 누군가 최근에 손댄 흔적이 있습니다. 흔들어 보니 안에서 덜그럭 소리가 납니다.',
     text: '낡은 상자가 있습니다. 안에서 덜그럭 소리가 납니다.',
     choices: () => [
       {
@@ -56,6 +59,8 @@ const EVENTS = {
     ],
   },
   traveler: {
+    title: '쓰러진 나그네',
+    story: '다리를 다친 나그네가 길가에 주저앉아 있습니다. 늑대를 피해 밤새 달렸다고 합니다. 그가 힘겹게 고개를 들어 당신을 바라봅니다.',
     text: '상처 입은 나그네가 길가에 주저앉아 있습니다.',
     choices: () => [
       { label: '물약을 준다', hint: '물약 -1 · 사례', potion: 1, run: (t) => t.say('나그네가 고마워하며 주머니를 건넵니다.').gold(2.5).exp(20) },
@@ -64,9 +69,10 @@ const EVENTS = {
     ],
   },
   peddler: {
+    title: '떠돌이 상인의 보따리',
+    story: '커다란 보따리를 멘 상인이 나무 그늘에서 손짓합니다. "마을에서는 못 구하는 물건이오." 그의 눈이 장난스럽게 반짝입니다.',
     text: '떠돌이 상인이 보따리를 풀어 놓고 손짓합니다.',
     choices: () => [
-      { label: '물약을 산다', hint: '골드 -20', price: 20, needRoom: true, run: (t) => t.say('시장보다 싸게 물약을 샀습니다. (-20G)').addPotion() },
       {
         label: '부적을 산다', hint: '골드 -40 · 운',  price: 40,
         run: (t) => {
@@ -74,13 +80,15 @@ const EVENTS = {
           else t.say('부적은 그냥 종이였습니다. 상인은 이미 사라졌습니다. (-40G)');
         },
       },
+      { label: '물약을 산다', hint: '골드 -20', price: 20, needRoom: true, run: (t) => t.say('시장보다 싸게 물약을 샀습니다. (-20G)').addPotion() },
       LEAVE('거절한다', '상인이 어깨를 으쓱하고 떠났습니다.'),
     ],
   },
   fork: {
+    title: '두 갈래 길',
+    story: '길이 둘로 갈라집니다. 한쪽에는 햇살이 비치고, 다른 쪽은 나무가 우거져 앞이 보이지 않습니다. 어두운 길에서 희미한 쇳소리가 들려옵니다.',
     text: '길이 둘로 갈라집니다. 한쪽은 밝고, 한쪽은 어둡습니다.',
     choices: () => [
-      { label: '밝은 길', hint: '작은 골드', run: (t) => t.say('햇살 드는 길에서 떨어진 엽전을 주웠습니다.').gold(0.7) },
       {
         label: '어두운 길', hint: '큰 골드 / 강적',
         run: (t) => {
@@ -88,18 +96,23 @@ const EVENTS = {
           else t.say('어둠 속에서 무언가 눈을 떴습니다.').monster({ elite: true });
         },
       },
+      { label: '밝은 길', hint: '작은 골드', run: (t) => t.say('햇살 드는 길에서 떨어진 엽전을 주웠습니다.').gold(0.7) },
       LEAVE('되돌아간다', '왔던 길로 조심스럽게 물러났습니다.'),
     ],
   },
   altar: {
+    title: '이끼 낀 제단',
+    story: '오래전에 잊힌 제단이 희미하게 빛납니다. 닳아 버린 글자 사이로 한 문장만 읽을 수 있습니다. "바치는 자에게 돌려주리라."',
     text: '이끼 낀 제단에 희미한 빛이 감돕니다.',
     choices: () => [
-      { label: '골드를 바친다', hint: '골드 -30 · 회복', price: 30, run: (t) => t.say('따뜻한 빛이 온몸을 감쌉니다. (-30G)').heal(1) },
       { label: '피를 바친다', hint: 'HP 감소 · 경험', minHp: 0.3, run: (t) => t.say('제단이 붉게 빛나며 옛 기억을 보여 줍니다.').hurt(0.25).exp(45) },
+      { label: '골드를 바친다', hint: '골드 -30 · 회복', price: 30, run: (t) => t.say('따뜻한 빛이 온몸을 감쌉니다. (-30G)').heal(1) },
       LEAVE('절만 한다', '예를 갖추고 조용히 물러났습니다.'),
     ],
   },
   spring: {
+    title: '바위틈의 샘',
+    story: '바위틈에서 맑은 물이 솟아납니다. 물가에는 작은 짐승들의 발자국이 가득합니다. 차가운 물소리에 지친 몸이 먼저 반응합니다.',
     text: '바위틈에서 맑은 샘물이 솟아납니다.',
     choices: () => [
       {
@@ -114,6 +127,8 @@ const EVENTS = {
     ],
   },
   hut: {
+    title: '무너진 오두막',
+    story: '지붕이 내려앉은 오두막이 숲가에 서 있습니다. 문은 반쯤 열려 있고, 안쪽은 어둡습니다. 마루 밑에서 무언가 바스락거립니다.',
     text: '무너져 가는 오두막이 있습니다. 문이 반쯤 열려 있습니다.',
     choices: () => [
       {
@@ -130,6 +145,8 @@ const EVENTS = {
     ],
   },
   riddle: {
+    title: '장승의 수수께끼',
+    story: '길가의 장승이 눈을 번쩍 뜹니다. "오랜만에 사람이로구나. 내 문제를 맞히면 상을 주고, 틀리면 꿀밤이다!"',
     text: '길가의 장승이 말을 겁니다. "맞히면 보내 주지."',
     start: () => {
       const pick = randomInt_(0, RIDDLES.length - 1);
@@ -146,6 +163,8 @@ const EVENTS = {
     })),
   },
   tracks: {
+    title: '거대한 발자국',
+    story: '사람 손바닥의 두 배나 되는 발자국이 숲 안쪽으로 이어집니다. 흙이 아직 축축한 것을 보니 지나간 지 얼마 되지 않았습니다.',
     text: '커다란 발자국이 숲 안쪽으로 이어집니다.',
     choices: () => [
       { label: '뒤쫓는다', hint: '강한 몬스터', run: (t) => t.say('발자국의 주인과 마주쳤습니다!').monster({ elite: true }) },
@@ -154,6 +173,8 @@ const EVENTS = {
     ],
   },
   goblin: {
+    title: '꼬마 도깨비의 내기',
+    story: '꼬마 도깨비가 길을 막고 주먹을 내밉니다. "내 손에 든 도토리가 홀이게, 짝이게?" 허리춤에서 엽전 소리가 짤랑거립니다.',
     text: '꼬마 도깨비가 주먹을 내밉니다. "홀이게, 짝이게?"',
     choices: () => {
       const bet = (word) => ({
@@ -181,6 +202,14 @@ function meetEvent_(c, forcedId) {
     summary: { result: 'EVENT', expDelta: RULES.exploreExp },
     events: lines.map((text, i) => ({ step: i + 1, type: i === lines.length - 1 ? 'WARN' : 'TEXT', text: text })),
   };
+}
+
+/** 사건 창에 보여 줄 내용. 없으면 null. 그림은 Unity의 Art/event_{id} */
+function eventView_(c) {
+  const event = readTrip_(c).event;
+  if (!event || c.scene !== 'adventure' || !EVENTS[event.id]) return null;
+  const one = EVENTS[event.id];
+  return { id: event.id, title: one.title, story: one.story, ask: event.state.ask || '' };
 }
 
 /** 선택을 기다리는 사건의 버튼. 없으면 null */
@@ -288,6 +317,8 @@ function testEvents() {
       const view = nextActions_(c, player.user.gold);
       const action = CHOICE_LIST[i % 3];
       const button = view[i % 3];
+      const shown = eventView_(c);
+      if (!shown || !shown.title || shown.title.length > 14 || !shown.story || shown.story.length > 110) problems.push(id + ' 사건 창 이상');
       if (view.length !== 3 || !view.some((one) => one.enabled) || button.label.length > 9) problems.push(id + ' 버튼 이상');
       if (!button.enabled) continue;
       applyAction_(player, action, {});

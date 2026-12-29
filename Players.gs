@@ -163,6 +163,7 @@ function playerView_(player) {
       gold: user.gold, rating: user.rating, arenaLeft: arenaLeft_(user),
     },
     nextActions: user.nickname ? nextActions_(c, user.gold) : [],
+    event: user.nickname ? eventView_(c) : null, // 사건 창 (없으면 null)
     shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
     arena: c.scene === 'arena' ? arenaView_(player) : null,
   };
