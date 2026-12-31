@@ -14,45 +14,52 @@ const MONSTER_GROWTH = { hp: 7, atk: 3, def: 1, exp: 5 };
 /**
  * 모험 지역 (기획서 4.9). open: 마을에서 고를 수 있는 레벨(3 낮을 때부터 탐색으로 발견 가능).
  * level: 내 레벨에 더하는 몬스터 레벨, max: 그 지역 몬스터의 최고 레벨. 나보다 낮은 지역은 쉬워지고 보상도 그대로입니다. chance는 탐색 확률이고 남는 확률은 물약입니다. event: 선택형 사건
- * gold: 전투 승리 골드, imp: 숲도깨비가 나올 비율, next: 새로 발견할 수 있는 지역과 비율, names: 지역 전용 몬스터 이름
+ * boss: 지역 보스 (규칙은 Events.gs의 BOSS), gold: 전투 승리 골드, imp: 숲도깨비가 나올 비율, next: 새로 발견할 수 있는 지역과 비율, names: 지역 전용 몬스터 이름
  */
 const MAPS = {
   grassland: {
+    boss: { name: '늑대왕', art: 'wolf' },
     open: 1,
     chance: { monster: 0.42, event: 0.22, newMap: 0.1, gold: 0.17 }, level: 0, max: 7, gold: 30, imp: 0.5, elite: 0.15,
     next: { moss_forest: 0.5, rocky_ridge: 0.5 },
   },
   moss_forest: {
+    boss: { name: '이끼 두목', art: 'imp' },
     open: 3,
     chance: { monster: 0.42, event: 0.22, newMap: 0.1, gold: 0.15 }, level: 1, max: 11, gold: 35, imp: 0.7, elite: 0.15,
     next: { ancient_gate: 0.4, rocky_ridge: 0.6 },
     found: '안개 사이로 이끼 낀 오솔길이 나타났습니다.',
   },
   rocky_ridge: {
+    boss: { name: '바위 송곳니', art: 'wolf' },
     open: 5,
     chance: { monster: 0.48, event: 0.22, newMap: 0.12, gold: 0.1 }, level: 2, max: 15, gold: 45, imp: 0.35, elite: 0.22,
     next: { ancient_gate: 0.4, moss_forest: 0.6 },
     found: '거센 바람이 부는 바위 능선에 올라섰습니다.',
   },
   ancient_gate: {
+    boss: { name: '석문지기', art: 'imp' },
     open: 8,
     chance: { monster: 0.5, event: 0.24, newMap: 0.08, gold: 0.1 }, level: 4, max: 19, gold: 60, imp: 0.5, elite: 0.3,
     next: { frost_lake: 1 },
     found: '무너진 돌기둥 너머로 거대한 석문이 보입니다.',
   },
   frost_lake: {
+    boss: { name: '서리 어금니', art: 'wolf' },
     open: 11,
     chance: { monster: 0.5, event: 0.24, newMap: 0.08, gold: 0.1 }, level: 5, max: 26, gold: 80, imp: 0.4, elite: 0.28,
     next: { ember_canyon: 1 }, names: { wolf: '서리늑대', imp: '얼음도깨비' },
     found: '얼어붙은 호수가 하늘을 비추고 있습니다.',
   },
   ember_canyon: {
+    boss: { name: '불꽃 대장', art: 'imp' },
     open: 15,
     chance: { monster: 0.52, event: 0.24, newMap: 0.08, gold: 0.08 }, level: 7, max: 36, gold: 110, imp: 0.6, elite: 0.28,
     next: { sky_ruins: 1 }, names: { wolf: '불꽃늑대', imp: '화염도깨비' },
     found: '갈라진 땅 틈으로 붉은 빛이 솟구칩니다.',
   },
   sky_ruins: {
+    boss: { name: '천둥 갈기', art: 'wolf' },
     open: 20,
     chance: { monster: 0.54, event: 0.26, newMap: 0, gold: 0.1 }, level: 9, max: 999, gold: 150, imp: 0.5, elite: 0.3,
     next: {}, names: { wolf: '번개늑대', imp: '구름도깨비' },
@@ -82,18 +89,19 @@ const SCENE_ACTIONS = {
   map: Object.keys(MAPS).map((id) => 'go_' + id).concat('town'), // 떠날 지역 고르기
   shop: ['town'], // 물건은 shop 목록에서 골라 buy로 삽니다.
   arena: ['town'], // 상대는 arena 목록에서 골라 pvp_battle로 도전합니다.
-  adventure: ['explore', 'rest', 'potion', 'town'],
+  adventure: ['explore', 'boss', 'rest', 'potion', 'town'],
   encounter: ['battle', 'flee', 'potion'],
 };
 const ACTION_INFO = {
   adventure: { label: '모험', hint: '마을 밖으로', cost: 0 },
-  shop: { label: '상점', hint: '물약·장비', cost: 0 },
+  shop: { label: '장터', hint: '상점·대장간', cost: 0 },
   arena: { label: '아레나', hint: '모험가 대결', cost: 0 },
   sleep: { label: '취침', hint: '다음 날로', cost: 0 },
   explore: { label: '탐색', hint: '기력 -10', cost: 10 },
   rest: { label: '휴식', hint: '기력 +50', cost: 0 },
   potion: { label: '물약 사용', hint: 'HP +50', cost: 0 },
   town: { label: '마을로', hint: '돌아가기', cost: 0 },
+  boss: { label: '보스', hint: '하루 1번', cost: 0 },
   battle: { label: '전투', hint: '기력 -10', cost: 10 },
   flee: { label: '도망가기', hint: '성공 70%', cost: 0 },
 };
@@ -102,7 +110,6 @@ Object.keys(MAPS).forEach((id) => { // 이름은 다른 파일(MAP_NAMES)에 있
 });
 const CHOICE_LIST = ['choice_1', 'choice_2', 'choice_3']; // 사건의 선택지 (Events.gs)
 const GAME_ACTIONS = Object.keys(ACTION_INFO).concat('stat_up', 'buy', 'pvp_battle', CHOICE_LIST);
-const LOGGED_ACTIONS = ['battle']; // 기록이 많을수록 느려져 리포트에 필요한 전투만 남김
 
 // 같은 문장이 반복되지 않도록 여러 개 중에서 고릅니다. 자유롭게 늘려도 됩니다.
 const TEXTS = {
@@ -115,7 +122,35 @@ const TEXTS = {
     ember_canyon: ['뜨거운 바람이 얼굴을 덮칩니다.', '재가 눈처럼 흩날립니다.', '바위 틈에서 불씨가 튑니다.'],
     sky_ruins: ['구름이 발목을 스칩니다.', '멀리서 천둥이 울립니다.', '부서진 종이 바람에 흔들립니다.'],
   },
-  shop: ['상점 주인이 반갑게 맞이합니다.', '"어서 오시오! 좋은 물건이 들어왔소."', '주인이 칼날을 닦다가 고개를 듭니다.', '"오늘도 무사히 돌아왔구려."'],
+  market: { // 장터: 풍경 한 줄 + 사람의 말 한 줄
+    scene: [
+      '장터가 사람들로 북적입니다.', '엿장수의 가위 소리가 장터에 울립니다.', '국밥 솥에서 하얀 김이 피어오릅니다.', '갓 구운 떡 냄새가 코끝을 간질입니다.',
+      '아이들이 좌판 사이를 뛰어다닙니다.', '줄타기 광대에게 구경꾼이 몰려 있습니다.', '비단 장수가 고운 천을 펼쳐 보입니다.', '대장간에서 망치 소리가 울려 퍼집니다.',
+      '흥정하는 목소리가 여기저기서 들립니다.', '봇짐을 진 상인들이 길게 줄지어 들어옵니다.', '처마 끝 등불이 바람에 흔들립니다.', '좌판 아래에서 고양이가 하품을 합니다.',
+    ],
+    talk: [
+      '"어서 오시오! 좋은 물건이 들어왔소."', '"오늘도 무사히 돌아왔구려."', '"구경은 공짜요, 천천히 보시오!"', '"산 너머 소식은 좀 들었소?"',
+      '"요즘 산길이 험하다던데 몸조심하시오."', '"단골이니 특별히 좋은 걸로 보여 드리지."', '"무기는 아끼지 말고 갈고닦아야 하는 법이오."', '"어제는 하늘 성터를 봤다는 이가 다녀갔소."',
+      '"늑대가 발을 헛디디면 그때가 기회라오!"', '"도깨비가 방망이를 높이 들거든 얼른 피하시오."',
+    ],
+    potion: ['"물약이 다 떨어졌구려. 하나 챙겨 가시오."', '"물약도 없이 산에 가려고? 큰일 나오!"'],
+    bare: ['"그 낡은 검으로 산에 간다고? 무기부터 보시오."', '"검이 영 부실하구려. 이리 와서 골라 보시오."'],
+    rich: ['"주머니가 두둑해 보이는구려! 이쪽으로 오시오."', '"돈꿰미 소리가 여기까지 들리는구려!"'],
+    buyPotion: ['"상처엔 이만한 게 없소."', '"식기 전에 마시면 더 좋소."', '"깨지지 않게 조심하시오."', '"덤으로 엿 하나 드리리다."'],
+    buyGear: ['"임자를 제대로 만났구려!"', '"아주 잘 어울리오!"', '"그걸 알아보다니 눈썰미가 좋소."', '"오래오래 함께하시오."'],
+    smith: [
+      '"불은 이미 달궈 놨소. 무얼 두드려 드릴까?"', '"쇠는 거짓말을 하지 않는 법이지."', '화덕의 열기가 얼굴에 훅 끼칩니다.', '"세 번까지는 내 이름을 걸고 성공시켜 주겠소."',
+      '"망가질 걱정은 마시오. 돈만 좀 날릴 뿐이지!"', '"새 장비로 바꿔도 두드린 솜씨는 그대로 옮겨 드리리다."', '대장장이가 집게로 붉은 쇳덩이를 뒤집습니다.', '"좋은 칼은 산에서 목숨을 구해 준다오."',
+    ],
+    success: [
+      '대장장이가 땀을 닦으며 웃습니다.', '불꽃이 튀며 쇠가 푸르게 빛납니다.', '"어떻소, 몸에 착 감기지 않소?"', '마지막 망치질에 맑은 소리가 울립니다.',
+      '"내 평생 손꼽을 만한 솜씨요!"', '구경꾼들이 탄성을 지릅니다.', '차가운 물에 담그자 하얀 김이 솟습니다.', '"이제 웬만한 놈은 겁낼 것 없소."',
+    ],
+    successBase: ['"낡았어도 주인을 잘 만나면 보물이 되지."', '묵은 때가 벗겨지고 새것처럼 반짝입니다.', '"손때 묻은 물건은 함부로 버리는 게 아니라오."', '오랜 친구가 다시 태어난 듯합니다.'],
+    fail: ['대장장이가 머리를 긁적입니다.', '"허허, 쇠가 말을 듣지 않는구려."', '"불이 약했나. 다시 한번 해 봅시다."', '불씨만 튀고 쇠는 그대로입니다.',
+      '"오늘은 쇠의 기분이 별로인가 보오."', '망치가 빗나가 대장장이가 헛기침을 합니다.', '"이런 날도 있는 법이지. 허허."', '화덕의 불이 푹 꺼져 버렸습니다.'],
+    leave: ['장터를 나왔습니다.', '"또 들르시오!" 인사를 뒤로하고 장터를 나왔습니다.', '북적이는 장터를 빠져나왔습니다.', '떡 하나를 입에 물고 장터를 나왔습니다.'],
+  },
   home: [
     '산마을로 돌아왔습니다. 굴뚝마다 저녁 연기가 오릅니다.', '아이들이 달려와 모험 이야기를 조릅니다.',
     '대장간의 망치 소리가 반겨 줍니다.', '마을 어귀의 등불이 하나둘 켜집니다.', '구수한 밥 냄새에 긴장이 풀립니다.',
@@ -162,10 +197,10 @@ function act_(userId, action, request) {
     const userBefore = JSON.stringify(player.user);
     const result = applyAction_(player, action, request);
     const time = now_();
-    if (LOGGED_ACTIONS.includes(action)) {
+    if (result.enemy && !player.match) { // 기록이 많을수록 느려져 리포트에 필요한 전투만 남김
       result.logId = 'a_' + Utilities.getUuid();
       getSheet_('ActionLogs').appendRow(toRow_('ActionLogs', {
-        log_id: result.logId, user_id: userId, day: player.character.day, action: action,
+        log_id: result.logId, user_id: userId, day: player.character.day, action: 'battle',
         result_json: JSON.stringify({ summary: result.summary, player: result.player, enemy: result.enemy, events: result.events }),
         created_at: time,
       }));
@@ -191,7 +226,7 @@ function applyAction_(player, action, request) {
   if (action === 'pvp_battle') return pvpBattle_(player, request.opponent);
   if (action === 'stat_up') return Object.assign(statUp_(c, request.stats), { levelUp: null, completedQuests: [] });
 
-  if (CHOICE_LIST.includes(action)) return finish_(player, choose_(player, action));
+  if (CHOICE_LIST.includes(action)) return finish_(player, readTrip_(c).duel ? answerDuel_(player, action) : choose_(player, action));
 
   const blocked = blockReason_(c, action);
   if (blocked) throw gameError_(blocked.code, blocked.message);
@@ -204,7 +239,7 @@ function applyAction_(player, action, request) {
     },
     shop: () => {
       c.scene = 'shop';
-      return textResult_(pick_(TEXTS.shop));
+      return linesResult_(marketTexts_(c, player.user.gold));
     },
     arena: () => {
       c.scene = 'arena';
@@ -216,7 +251,7 @@ function applyAction_(player, action, request) {
       c.scene = 'town';
       c.encounter_json = '';
       if (from === 'map') return textResult_('마을에 남기로 했습니다.');
-      if (from === 'shop') return textResult_('상점을 나왔습니다.');
+      if (from === 'shop') return textResult_(pick_(TEXTS.market.leave));
       if (from === 'arena') return textResult_('아레나를 나왔습니다.');
       return textResult_(pick_(TEXTS.home) + (streak >= 2 ? ' (연속 탐험 ' + streak + '회)' : ''));
     },
@@ -245,7 +280,8 @@ function applyAction_(player, action, request) {
       };
     },
     explore: () => explore_(player),
-    battle: () => battle_(player),
+    boss: () => meetBoss_(c),
+    battle: () => startDuel_(c),
     flee: () => flee_(player),
   };
 
@@ -292,15 +328,22 @@ function potionHeal_(c) {
 }
 
 function textResult_(text) {
-  return { events: [{ step: 1, type: 'TEXT', text: text }] };
+  return linesResult_([text]);
+}
+
+function linesResult_(lines) {
+  return { events: lines.map((text, i) => ({ step: i + 1, type: 'TEXT', text: text })) };
 }
 
 /** 할 수 없는 행동이면 이유를, 할 수 있으면 null을 반환 */
 function blockReason_(c, action) {
-  if (readTrip_(c).event && c.scene === 'adventure') return { code: 'WRONG_SCENE', message: '먼저 선택해 주세요.' };
+  const trip = readTrip_(c);
+  if ((trip.event && c.scene === 'adventure') || trip.duel) return { code: 'WRONG_SCENE', message: '먼저 선택해 주세요.' };
   if (!(SCENE_ACTIONS[c.scene] || []).includes(action)) return { code: 'WRONG_SCENE', message: '지금은 할 수 없는 행동입니다.' };
   if (c.stamina < ACTION_INFO[action].cost) return { code: 'NOT_ENOUGH_STAMINA', message: '기력 부족' };
   if (action.indexOf('go_') === 0 && !mapOpen_(c, action.slice(3))) return { code: 'MAP_LOCKED', message: 'Lv.' + MAPS[action.slice(3)].open + '부터' };
+  if (action === 'boss' && c.dungeon_used) return { code: 'BOSS_USED', message: '내일 다시' };
+  if (action === 'boss' && trip.streak < BOSS.streak) return { code: 'BOSS_HIDDEN', message: '탐험 ' + trip.streak + '/' + BOSS.streak };
   if (action === 'battle' && c.hp < 2) return { code: 'LOW_HP', message: 'HP 부족' };
   if (action === 'rest' && c.rest_used) return { code: 'REST_USED', message: '오늘은 사용함' };
   if (action === 'potion' && c.potions < 1) return { code: 'NO_POTION', message: '물약 없음' };
@@ -326,8 +369,9 @@ function nextActions_(c, gold) {
     const view = { id: id, label: info.label, hint: info.hint, costStamina: info.cost, enabled: !blocked };
     if (id.indexOf('go_') === 0) view.label = MAP_NAMES[id.slice(3)];
     if (c.scene === 'map' && id === 'town') view.label = '취소';
-    if (id === 'explore' && bonus) view.hint = '기력 -10 · 골드+' + bonus + '%';
+    if (id === 'explore' && bonus) view.hint = '골드 +' + bonus + '%';
     if (id === 'town' && bonus) view.hint = '보너스 종료';
+    if (id === 'boss') view.hint = MAPS[c.map_id].boss.name;
     if (id === 'potion') view.hint = 'HP +' + potionHeal_(c) + ' · ' + c.potions + '개';
     if (blocked) view.reason = blocked.message;
     return view;
@@ -336,8 +380,14 @@ function nextActions_(c, gold) {
 
 /* ---------- 상점 ---------- */
 
-/** 상점 목록. reason이 비어 있으면 살 수 있습니다. */
+/** 탭이 없는 예전 화면용: 상점 목록에서 착용 중인 장비 줄이 강화 줄로 바뀜 */
 function shopList_(c, gold) {
+  const smith = smithList_(c, gold);
+  return marketList_(c, gold).map((item) => (item.equipped ? smith.find((one) => one.kind === item.kind) : item));
+}
+
+/** 장터의 상점 탭. reason이 비어 있으면 살 수 있습니다. */
+function marketList_(c, gold) {
   const potion = {
     id: 'potion', name: '물약', kind: 'potion', value: potionHeal_(c), price: RULES.potionPrice,
     effect: 'HP +' + potionHeal_(c) + ' · 보유 ' + c.potions + '개', equipped: false,
@@ -345,37 +395,83 @@ function shopList_(c, gold) {
   };
   const gears = Object.keys(ITEMS).map((id) => {
     const item = ITEMS[id];
-    const wornId = item.kind === 'weapon' ? c.weapon_id : c.armor_id;
-    const worn = ITEMS[wornId] ? ITEMS[wornId].value : 0;
+    const worn = gear_(item.kind === 'weapon' ? c.weapon_id : c.armor_id, item.kind);
     return {
-      id: id, name: item.name, kind: item.kind, value: item.value, price: item.price,
-      effect: (item.kind === 'weapon' ? '공격 +' : '방어 +') + item.value, equipped: id === wornId,
-      reason: id === wornId ? '착용 중' : (item.value <= worn ? '약한 장비' : ''),
+      id: id, name: worn.id === id ? worn.name : item.name, kind: item.kind, value: item.value, price: item.price,
+      effect: (item.kind === 'weapon' ? '공격 +' : '방어 +') + (item.value + worn.plus * UPGRADE.value), equipped: worn.id === id,
+      reason: item.value > worn.base.value ? '' : (worn.id === id ? '착용 중' : '약한 장비'),
     };
   });
-  return [potion].concat(gears).map((item) => {
+  return priced_([potion].concat(gears), gold);
+}
+
+/** 장터의 대장간 탭. 무기와 갑옷 한 줄씩. 기본 장비도 강화됩니다. */
+function smithList_(c, gold) {
+  return priced_([upgradeRow_(gear_(c.weapon_id, 'weapon')), upgradeRow_(gear_(c.armor_id, 'armor'))], gold);
+}
+
+function priced_(items, gold) {
+  return items.map((item) => {
     if (!item.reason && gold < item.price) item.reason = '골드 부족';
     item.enabled = item.reason === '';
     return item;
   });
 }
 
+function upgradeRow_(worn) {
+  const max = worn.plus >= UPGRADE.rates.length;
+  const label = worn.base.kind === 'weapon' ? '공격 +' : '방어 +';
+  return {
+    id: 'up_' + worn.base.kind, name: worn.base.name + ' +' + worn.plus + (max ? '' : ' → +' + (worn.plus + 1)), kind: worn.base.kind,
+    value: worn.value, price: UPGRADE.price + UPGRADE.priceUp * worn.plus, equipped: false, reason: max ? '최고 단계' : '',
+    rate: max ? 0 : Math.round(UPGRADE.rates[worn.plus] * 100), plus: worn.plus, maxPlus: UPGRADE.rates.length,
+    effect: max ? label + worn.value + ' · 강화 끝'
+      : label + worn.value + ' → +' + (worn.value + UPGRADE.value) + ' · 성공 ' + Math.round(UPGRADE.rates[worn.plus] * 100) + '%',
+  };
+}
+
+/** 들어올 때의 문장 2줄. 절반은 캐릭터의 사정에 맞는 말을 겁니다. */
+function marketTexts_(c, gold) {
+  const text = TEXTS.market;
+  const fit = [].concat(c.potions < 1 ? text.potion : [], gear_(c.weapon_id, 'weapon').id === 'w0' ? text.bare : [], gold >= 1000 ? text.rich : []);
+  return [pick_(text.scene), pick_(fit.length && Math.random() < 0.5 ? fit : text.talk)];
+}
+
+/** 실패해도 단계는 내려가지 않습니다. */
+function upgrade_(c, item) {
+  const key = item.kind === 'weapon' ? 'weapon_id' : 'armor_id';
+  const worn = gear_(c[key], item.kind);
+  if (Math.random() >= UPGRADE.rates[worn.plus]) {
+    return { events: [
+      { step: 1, type: 'TEXT', text: pick_(TEXTS.market.fail) },
+      { step: 2, type: 'WARN', text: '강화 실패. 장비는 무사합니다. (-' + item.price + 'G)' },
+    ] };
+  }
+  c[key] = worn.id + '+' + (worn.plus + 1);
+  return { events: [
+    { step: 1, type: 'TEXT', text: pick_(BASE_GEAR[worn.id] && Math.random() < 0.6 ? TEXTS.market.successBase : TEXTS.market.success) },
+    { step: 2, type: 'WARN', text: '강화 성공! ' + gear_(c[key], item.kind).name + ' (-' + item.price + 'G)' },
+  ] };
+}
+
 /** 화면이 보낸 것 중 itemId만 쓰고, 가격과 구입 가능 여부는 서버가 정합니다. */
 function buy_(player, itemId) {
   const c = player.character;
-  if (c.scene !== 'shop') throw gameError_('WRONG_SCENE', '상점에서만 살 수 있습니다.');
-  const item = shopList_(c, player.user.gold).find((one) => one.id === itemId);
+  if (c.scene !== 'shop') throw gameError_('WRONG_SCENE', '장터에서만 살 수 있습니다.');
+  const item = marketList_(c, player.user.gold).concat(smithList_(c, player.user.gold)).find((one) => one.id === itemId);
   if (!item) throw gameError_('BAD_REQUEST', '없는 물건입니다.');
   if (!item.enabled) throw gameError_('CANNOT_BUY', item.reason);
 
   player.user.gold -= item.price;
   if (item.kind === 'potion') {
     c.potions += 1;
-    return textResult_('물약을 샀습니다. (-' + item.price + 'G)');
+    return linesResult_([pick_(TEXTS.market.buyPotion), '물약을 샀습니다. (-' + item.price + 'G)']);
   }
-  if (item.kind === 'weapon') c.weapon_id = item.id;
-  else c.armor_id = item.id;
-  return textResult_(item.name + ' 착용! ' + item.effect + ' (-' + item.price + 'G)');
+  if (item.id.indexOf('up_') === 0) return upgrade_(c, item);
+  const key = item.kind === 'weapon' ? 'weapon_id' : 'armor_id';
+  const plus = gear_(c[key], item.kind).plus; // 강화 단계는 새 장비로 이어짐
+  c[key] = item.id + (plus ? '+' + plus : '');
+  return linesResult_([pick_(TEXTS.market.buyGear), item.name + ' 착용! ' + item.effect + ' (-' + item.price + 'G)']);
 }
 
 /* ---------- 탐색과 전투 ---------- */
@@ -459,37 +555,42 @@ function monsterLevel_(level, map) {
   return Math.min(map.max, level + map.level);
 }
 
-function createMonster_(level, map, forceElite) {
-  const art = Math.random() < map.imp ? 'imp' : 'wolf';
+function createMonster_(level, map, forceElite, boss) {
+  const art = boss ? boss.art : (Math.random() < map.imp ? 'imp' : 'wolf');
   const base = MONSTERS.find((one) => one.art === art);
   const monsterLevel = monsterLevel_(level, map);
   const grow = monsterLevel - 1;
-  const elite = forceElite || Math.random() < map.elite;
-  const stat = elite ? RULES.elite.stat : 1;
+  const elite = !boss && (forceElite || Math.random() < map.elite);
+  const rate = elite ? RULES.elite.stat : 1;
   const reward = elite ? RULES.elite.reward : 1;
-  return {
-    name: (elite ? '흉포한 ' : '') + (map.names ? map.names[art] : base.name), art: base.art, elite: elite, level: monsterLevel,
-    maxHp: Math.round((base.hp + MONSTER_GROWTH.hp * grow) * stat),
-    atk: Math.round((base.atk + MONSTER_GROWTH.atk * grow) * stat),
-    def: Math.round((base.def + MONSTER_GROWTH.def * grow) * stat),
-    exp: (base.exp + MONSTER_GROWTH.exp * grow) * reward,
-    gold: map.gold * reward,
+  const stat = (key, bossRate) => Math.round((base[key] + MONSTER_GROWTH[key] * grow) * (boss ? bossRate : rate));
+  const enemy = {
+    name: boss ? boss.name : (elite ? '흉포한 ' : '') + (map.names ? map.names[art] : base.name),
+    art: base.art, elite: Boolean(boss || elite), level: monsterLevel, // elite면 화면에서 이름이 붉게 나옴
+    maxHp: stat('hp', BOSS.hp), atk: stat('atk', BOSS.atk), def: stat('def', BOSS.def),
+    exp: (base.exp + MONSTER_GROWTH.exp * grow) * (boss ? BOSS.exp : reward),
+    gold: map.gold * (boss ? BOSS.gold : reward),
   };
+  if (boss) enemy.boss = true;
+  return enemy;
 }
 
-function battle_(player) {
+/** opening: 승부처의 결과 (Events.gs) */
+function battle_(player, opening) {
   const c = player.character;
   const enemy = readTrip_(c).enemy;
   const startHp = c.hp;
   const total = totalStats_(c);
-  const fight = simulateFight_({ hp: c.hp, maxHp: c.max_hp, atk: total.atk, def: total.def }, enemy);
+  const fight = simulateFight_({ hp: c.hp, maxHp: c.max_hp, atk: total.atk, def: total.def }, enemy, opening);
+  const reward = fight.win && enemy.boss ? beatBoss_(c) : null;
 
   c.hp = Math.max(1, fight.playerHp);
   const gold = fight.win ? withBonus_(c, enemy.gold) : 0;
-  if (fight.win) saveTrip_(c, { enemy: null });
+  if (fight.win) saveTrip_(c, { enemy: null, duel: null });
   else c.encounter_json = ''; // 지면 연속 탐험도 끝남
   c.scene = fight.win ? 'adventure' : 'town';
   player.user.gold += gold;
+  if (reward) fight.events.push({ step: fight.events.length + 1, type: 'WARN', text: reward });
   return {
     summary: { result: fight.win ? 'WIN' : 'LOSE', goldDelta: gold, expDelta: fight.win ? enemy.exp : 0 },
     player: { name: player.user.nickname, level: c.level, startHp: startHp, maxHp: c.max_hp },
@@ -524,11 +625,22 @@ function damage_(atk, def, isSkill) {
 }
 
 /** 아레나에서도 같이 씁니다. 도전한 쪽(player)이 먼저 공격 */
-function simulateFight_(player, enemy) {
+function simulateFight_(player, enemy, opening) {
   let playerHp = player.hp;
   let enemyHp = enemy.maxHp;
   const events = [];
-  for (let turn = 1; turn <= RULES.maxTurns; turn++) {
+  (opening || []).forEach((one) => { // 승부처: 잘 대응하면 내가, 잘못 대응하면 상대가 먼저 때림
+    if (playerHp <= 0 || enemyHp <= 0) return;
+    const mine = one.grade === 'best';
+    const value = mine ? damage_(player.atk, enemy.def, true) : damage_(enemy.atk, player.def, false);
+    if (mine) enemyHp = Math.max(0, enemyHp - value);
+    else playerHp = Math.max(0, playerHp - value);
+    events.push({
+      step: events.length + 1, actor: mine ? 'player' : 'enemy', target: mine ? 'enemy' : 'player', type: mine ? 'SKILL' : 'ATTACK',
+      value: value, targetHp: mine ? enemyHp : playerHp, text: one.text + ' (-' + value + ')',
+    });
+  });
+  for (let turn = 1; turn <= RULES.maxTurns && playerHp > 0 && enemyHp > 0; turn++) {
     const isSkill = turn % 3 === 0;
 
     let value = damage_(player.atk, enemy.def, isSkill);
@@ -588,8 +700,8 @@ function statUp_(c, stats) {
   return textResult_('능력치를 올렸습니다. 공격력 +' + gain[0] + ', 방어력 +' + gain[1] + ', 최대 HP +' + gain[2]);
 }
 
-const QUEST_GOALS = { q_001: 'explore', q_002: 'win', q_003: 'arena', q_004: 'sleep', r_001: 'explore', r_002: 'win', r_003: 'event', r_004: 'streak', r_005: 'elite' };
-const NEXT_QUEST = { q_001: 'q_002', q_002: 'q_003', q_003: 'q_004', q_004: 'r_001', r_001: 'r_002', r_002: 'r_003', r_003: 'r_004', r_004: 'r_005', r_005: 'r_001' };
+const QUEST_GOALS = { q_001: 'explore', q_002: 'win', q_003: 'arena', q_004: 'sleep', r_001: 'explore', r_002: 'win', r_003: 'event', r_004: 'streak', r_005: 'elite', r_006: 'perfect' };
+const NEXT_QUEST = { q_001: 'q_002', q_002: 'q_003', q_003: 'q_004', q_004: 'r_001', r_001: 'r_002', r_002: 'r_003', r_003: 'r_004', r_004: 'r_005', r_005: 'r_006', r_006: 'r_001' };
 
 /** goals: 이번 행동으로 이룬 것들 */
 function progressQuest_(player, goals) {

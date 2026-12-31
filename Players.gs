@@ -18,6 +18,22 @@ const ITEMS = {
   a2: { name: '철갑옷', kind: 'armor', value: 9, price: 280 },
   a3: { name: '두정갑', kind: 'armor', value: 16, price: 650 },
 };
+/** 처음부터 입고 있는 장비. 팔지는 않고 강화만 됩니다. 시트의 weapon_id, armor_id가 비어 있으면 이것 */
+const BASE_GEAR = {
+  w0: { name: '낡은 검', kind: 'weapon', value: 0 },
+  a0: { name: '누비옷', kind: 'armor', value: 0 },
+};
+/** 장비 강화. rates[n]: +n에서 +n+1이 될 확률. 실패하면 골드만 사라집니다. */
+const UPGRADE = { value: 2, price: 100, priceUp: 80, rates: [1, 1, 1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3] };
+
+/** 'w3+2' → 참마검 +2. 시트의 weapon_id, armor_id에 단계까지 함께 저장합니다. */
+function gear_(id, kind) {
+  const parts = String(id || (kind === 'weapon' ? 'w0' : 'a0')).split('+');
+  const item = ITEMS[parts[0]] || BASE_GEAR[parts[0]];
+  if (!item) return gear_('', kind); // 없어진 장비
+  const plus = Number(parts[1]) || 0;
+  return { id: parts[0], plus: plus, base: item, value: item.value + plus * UPGRADE.value, name: item.name + (plus ? ' +' + plus : '') };
+}
 
 const QUESTS = {
   q_001: { title: '탐색 1회', goal: 1, rewardGold: 20 },
@@ -29,6 +45,7 @@ const QUESTS = {
   r_003: { title: '반복 의뢰: 사건 2번 겪기', goal: 2, rewardGold: 60 },
   r_004: { title: '반복 의뢰: 연속 탐험 5회', goal: 1, rewardGold: 70 },
   r_005: { title: '반복 의뢰: 강한 몬스터 1마리', goal: 1, rewardGold: 90 },
+  r_006: { title: '반복 의뢰: 완벽한 대응 2번', goal: 2, rewardGold: 80 },
 };
 
 /* ---------- 액션 ---------- */
@@ -128,8 +145,7 @@ function newCharacter_(profile) {
 
 /** 장비를 더한 능력치. 시트의 atk, def에는 장비를 뺀 값이 들어 있습니다. */
 function totalStats_(character) {
-  const bonus = (id) => (ITEMS[id] ? ITEMS[id].value : 0);
-  return { atk: character.atk + bonus(character.weapon_id), def: character.def + bonus(character.armor_id) };
+  return { atk: character.atk + gear_(character.weapon_id, 'weapon').value, def: character.def + gear_(character.armor_id, 'armor').value };
 }
 
 function defenseDeck_(character) {
@@ -157,15 +173,18 @@ function playerView_(player) {
       nickname: user.nickname, day: c.day, location: ['town', 'map', 'shop', 'arena'].includes(c.scene) ? '산마을' : MAP_NAMES[c.map_id], mapId: c.map_id,
       level: c.level, exp: c.exp, expToNext: c.level * 50, atk: total.atk, def: total.def, statPoints: c.stat_points,
       potions: c.potions, meals: c.meals, materials: c.materials,
-      weapon: ITEMS[c.weapon_id] ? ITEMS[c.weapon_id].name : '낡은 검',
-      armor: ITEMS[c.armor_id] ? ITEMS[c.armor_id].name : '누비옷',
-      armored: Boolean(ITEMS[c.armor_id]),
+      weapon: gear_(c.weapon_id, 'weapon').name,
+      armor: gear_(c.armor_id, 'armor').name,
+      armored: gear_(c.armor_id, 'armor').id !== 'a0',
       hp: c.hp, maxHp: c.max_hp, stamina: c.stamina, maxStamina: c.max_stamina,
       gold: user.gold, rating: user.rating, arenaLeft: arenaLeft_(user),
     },
     nextActions: user.nickname ? nextActions_(c, user.gold) : [],
     event: user.nickname ? eventView_(c) : null, // 사건 창 (없으면 null)
     shop: c.scene === 'shop' ? shopList_(c, user.gold) : [],
+    market: c.scene === 'shop' ? marketList_(c, user.gold) : [], // 장터의 상점 탭
+    smith: c.scene === 'shop' ? smithList_(c, user.gold) : [], // 장터의 대장간 탭
+    smithTalk: c.scene === 'shop' ? pick_(TEXTS.market.smith) : '', // 대장간 탭을 열 때의 말
     arena: c.scene === 'arena' ? arenaView_(player) : null,
     maps: c.scene === 'map' ? mapList_(c) : [],
   };

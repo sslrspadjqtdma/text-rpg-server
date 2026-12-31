@@ -1,6 +1,6 @@
 /**
  * 텍스트 RPG 서버 (기획서 v3.1, 6번)
- * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth, Game, Report, Arena, Push 코드가 함께 있어야 합니다.
+ * 같은 Apps Script 프로젝트에 SetupSheets, Players, Auth, Game, Report, Arena, Push, Events, Api 코드가 함께 있어야 합니다.
  */
 
 // 액션 이름 → 처리 함수. 탐색·전투 같은 게임 행동은 Game 파일에 있습니다.
@@ -14,9 +14,15 @@ const ACTIONS = {
   push_off: (request) => pushOff_(verifyUser_(request).userId, request.endpoint),
 };
 
-/** 브라우저에서 웹앱 주소를 직접 열었을 때 */
-function doGet() {
-  return json_(run_({ action: 'ping' }));
+/** 브라우저에서 웹앱 주소를 직접 열었을 때: 시트의 자료를 보여 줌 (Api.gs). 게임은 doPost만 씁니다. */
+function doGet(e) {
+  if (e && e.parameter && e.parameter.action === 'ping') return json_(run_({ action: 'ping' }));
+  try {
+    return apiGet_(e);
+  } catch (error) {
+    console.error(error && error.stack ? error.stack : error);
+    return json_(fail_('SERVER_ERROR', '시트를 읽지 못했습니다.'));
+  }
 }
 
 /** React가 보낸 요청 */

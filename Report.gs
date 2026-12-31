@@ -127,6 +127,12 @@ function fallbackReport_(battle) {
 
 /** API 키와 모델이 되는지 확인 */
 function testGemini() {
+  const cache = CacheService.getScriptCache();
+  if (cache.get('testGemini')) { // 무료 횟수를 아끼려고 1분에 한 번만
+    console.log('1분 뒤에 다시 실행해 주세요.');
+    return;
+  }
+  cache.put('testGemini', '1', 60);
   const battle = {
     summary: { result: 'WIN' },
     player: { name: '보내면안됨', level: 1, startHp: 100, maxHp: 100 },
